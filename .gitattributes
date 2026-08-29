@@ -1,0 +1,6 @@
+# Normalise to LF in the repository regardless of the checkout platform.
+# The sbatch scripts in particular MUST be LF: a CRLF shebang fails on a cluster
+# with "bad interpreter: /bin/bash^M".
+* text=auto eol=lf
+*.png binary
+*.pdf binary

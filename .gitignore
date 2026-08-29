@@ -1,0 +1,38 @@
+# --- site-specific, never commit (anonymity) -------------------------------
+slurm/site.sh
+scratch/
+*.sif
+*.out
+*.err
+logs/
+hf_token*
+*token*.txt
+.ssh/
+*.pem
+*.key
+
+# --- results and caches ----------------------------------------------------
+results/*
+!results/.gitkeep
+figures/*
+!figures/.gitkeep
+*.pd
+*.pth
+*.pt
+*.tar
+*.tar.gz
+
+# --- python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.ipynb_checkpoints/
+
+# --- editors / os ----------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

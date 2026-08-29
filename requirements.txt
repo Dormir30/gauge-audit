@@ -1,0 +1,25 @@
+# Core. The audit needs forward-mode AD (torch.func.jvp), so torch >= 2.0.
+torch>=2.0
+numpy>=1.23
+
+# Real-image probes (CIFAR-10 / CIFAR-100 test splits) and the ViT probe set.
+# Without these the runs fall back to random-noise probes and SAY SO in the
+# record; the two are never silently mixed.
+datasets>=2.14
+pillow>=9.0
+
+# ViT-L/16 checkpoint. Either backend works; the code probes torchvision first
+# and falls back to timm when torchvision's fused attention blocks forward-mode
+# AD (see gaugeaudit/vit.py:check_forward_ad).
+torchvision>=0.15
+timm>=0.9
+
+# Faster exact Kendall tau in the aggregation step. Optional: metrics.py falls
+# back to an O(n log n) merge-sort implementation that is verified against
+# SciPy in scripts/selftest.py.
+scipy>=1.9
+
+# Graph stress test only (section "Graph neural architectures"). Install per the
+# PyG instructions for your torch/CUDA build; graph_audit.py is the only entry
+# point that imports it.
+# torch-geometric>=2.4
