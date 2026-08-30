@@ -85,7 +85,21 @@ gaugeaudit/            the library
 experiments/           one entry point per audit
 slurm/                 cluster-agnostic sbatch templates (see slurm/env.sh)
 scripts/               selftest.py, check_anonymity.sh
+artifacts/             the small tables the paper quotes directly (see below)
 ```
+
+`artifacts/` holds the exact numbers behind the appendix tables, so they can be
+checked without a cluster:
+
+| file | what it backs |
+|---|---|
+| `gauge_invariance.csv` | the 30-row exact small-model sweep (App. D): quotient constant to the bit, GGN constant at a different value, centered column moved only by the input-dependent gauge |
+| `natural_charlm_gauge.csv` | the character-level LM check in App. D |
+| `dynamics_eta_sweep.csv` | the one-step dynamics limits in App. E |
+| `gauge_zoo_norm.csv` | the Euclidean-projection control in App. C |
+| `nb201_topk.csv` | shortlist survival and Kendall tau, NAS-Bench-201 |
+| `transnas_med.csv` | per-task median drifts, TransNAS-Bench-101 |
+| `falsify.csv` | the seven-head boundary control (H5) |
 
 ## 4. Reproducing each result
 
@@ -189,7 +203,8 @@ killed by a time limit can simply be resubmitted.
 ## 8. What is deliberately not here
 
 * Raw result archives (~23 GB). The commands above regenerate them; the summary
-  CSV/JSON that the paper's tables are cut from are produced by step 8.
+  CSV/JSON that the paper's tables are cut from are produced by step 8. The small
+  tables the paper quotes number-for-number are in `artifacts/`.
 * Site-specific submission wrappers, container images and credentials.
 * The paper source.
 

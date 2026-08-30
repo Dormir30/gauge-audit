@@ -1,0 +1,8 @@
+task,has_softmax,logit_shift_rel,pred_absdiff_max
+jigsaw,1,115.3,1.258e-17
+class_object,1,115.4,1.457e-16
+class_scene,1,115.3,2.463e-16
+segmentsemantic,1,12.78,1.249e-16
+room_layout,0,111,nan
+normal,0,5.19,nan
+autoencoder,0,5.19,nan
