@@ -1,7 +1,8 @@
 # Tangent Kernels Measure the Gauge
 
 Code for the paper *"Tangent Kernels Measure the Gauge: Non-Identifiability and
-Full-Space Audits of Training-Free NAS Proxies"* (anonymous submission).
+Full-Space Audits of Training-Free NAS Proxies"*, published as a conference paper
+at ICLR 2027.
 
 For a softmax classifier there is a behaviour-preserving edit of one existing
 weight matrix

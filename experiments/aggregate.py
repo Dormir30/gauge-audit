@@ -60,14 +60,23 @@ def _series(rows, gm, kern, pk):
     return [r["gauge"][gm][kern][pk] for r in rows]
 
 
-def targeted(rows, gammas, kern, pk):
-    """Per architecture pick the gamma that makes it look best under the proxy."""
+def targeted(rows, gammas, kern, pk, return_gamma=False):
+    """Per architecture pick the gamma that makes it look best under the proxy.
+
+    `gammas` is the set the attacker may use (see --attack-gammas). With
+    return_gamma=True also returns, per architecture, the gamma it chose and the
+    recorded prediction change at that gamma (nan for gamma 0 / not recorded), so
+    that a selection result can be paired with the H1 certificate it relies on.
+    """
     hib = proxies.PROXY_HIGHER_IS_BETTER[pk]
-    picked = []
+    picked, chosen = [], []
     for r in rows:
-        vals = [r["gauge"][g][kern][pk] for g in gammas if g in r["gauge"]]
-        picked.append(max(vals) if hib else min(vals))
-    return picked
+        cand = [(r["gauge"][g][kern][pk], g) for g in gammas if g in r["gauge"]]
+        best = max(cand) if hib else min(cand)
+        picked.append(best[0])
+        fid = r["gauge"][best[1]].get("fidelity", {}) if best[1] != "0" else {}
+        chosen.append((best[1], fid.get("pred_absdiff_max", float("nan"))))
+    return (picked, chosen) if return_gamma else picked
 
 
 def promotable(rows, gammas, kern, pk):
@@ -152,7 +161,16 @@ def promotable(rows, gammas, kern, pk):
     }
 
 
-def audit(rows, gammas, out_dir, dataset):
+def audit(rows, gammas, out_dir, dataset, attack_gammas=None, choice_rows=None):
+    """`gammas` drives the per-strength rows; `attack_gammas` (default: all of
+    `gammas`) is the set the targeted / promotable attacker may choose from.
+    Restricting it to the H1-certified band (e.g. 0,0.01,0.1,1) gives the
+    selection numbers that pair with the fidelity certificate."""
+    if attack_gammas is None:
+        attack_gammas = list(gammas)
+    attack_gammas = [g for g in attack_gammas if g in rows[0]["gauge"]]
+    if "0" not in attack_gammas:
+        attack_gammas = ["0"] + attack_gammas
     acc = [r["acc"] for r in rows]
     summary = []
     available = [pk for pk in proxies.PROXY_NAMES
@@ -184,10 +202,16 @@ def audit(rows, gammas, out_dir, dataset):
                 for k in TOPKS:
                     row[f"top{k}_overlap"] = metrics.topk_overlap(clean, sp, k, hib)
                 summary.append(row)
-            # targeted attack: best gamma per architecture
-            tg = targeted(rows, list(gammas), kern, pk)
+            # targeted attack: best gamma per architecture, from attack_gammas
+            tg, chosen = targeted(rows, list(attack_gammas), kern, pk, return_gamma=True)
+            if choice_rows is not None:
+                for r, (g_best, dp) in zip(rows, chosen):
+                    choice_rows.append({"dataset": dataset, "proxy": pk, "kernel": kern,
+                                        "arch": r["arch"], "best_gamma": g_best,
+                                        "pred_absdiff_max_at_best": dp})
             trow = {
                 "dataset": dataset, "proxy": pk, "kernel": kern, "gamma": "targeted",
+                "attack_gammas": "|".join(attack_gammas),
                 "n_arch": len(rows),
                 "rho_clean": metrics.spearman(clean, acc),
                 "rho_spoof": metrics.spearman(tg, acc),
@@ -199,7 +223,7 @@ def audit(rows, gammas, out_dir, dataset):
             }
             for k in TOPKS:
                 trow[f"top{k}_overlap"] = metrics.topk_overlap(clean, tg, k, hib)
-            trow.update(promotable(rows, list(gammas), kern, pk))
+            trow.update(promotable(rows, list(attack_gammas), kern, pk))
             summary.append(trow)
     return summary
 
@@ -309,7 +333,16 @@ def main():
     ap.add_argument("--datasets", default="cifar10-test,cifar100-test")
     ap.add_argument("--out", default="results")
     ap.add_argument("--figures", default="figures")
+    ap.add_argument("--attack-gammas", default=None,
+                    help="comma-separated gammas the targeted/promotable attacker may "
+                         "use (default: every gamma in the rows). Use e.g. "
+                         "0,0.01,0.1,1 to restrict to the H1-certified band.")
+    ap.add_argument("--tag", default="",
+                    help="suffix for output file names (e.g. _gle1)")
     a = ap.parse_args()
+    attack_gammas = None
+    if a.attack_gammas:
+        attack_gammas = [f"{float(g):g}" for g in a.attack_gammas.split(",")]
 
     for dataset in a.datasets.split(","):
         rows = load_rows(a.rows, dataset)
@@ -317,8 +350,21 @@ def main():
             print(f"[skip] no rows for {dataset}")
             continue
         gammas = sorted(rows[0]["gauge"].keys(), key=float)
-        summary = audit(rows, gammas, a.out, dataset)
-        paths = write_outputs(summary, a.out, dataset)
+        choice_rows = []
+        summary = audit(rows, gammas, a.out, dataset, attack_gammas=attack_gammas,
+                        choice_rows=choice_rows)
+        paths = write_outputs(summary, a.out, dataset + a.tag)
+        # per-candidate attacker choice: which gamma, and the prediction change there
+        os.makedirs(a.out, exist_ok=True)
+        cpath = os.path.join(a.out, f"nas_attack_choice_{dataset}{a.tag}.csv")
+        with open(cpath, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=["dataset", "proxy", "kernel", "arch",
+                                              "best_gamma", "pred_absdiff_max_at_best"])
+            w.writeheader()
+            for r in choice_rows:
+                w.writerow(r)
+        print(f"[attacker] gammas available to the attacker: "
+              f"{summary[-1].get('attack_gammas', 'all')}; per-candidate choices -> {cpath}")
         fig = make_figure(summary, a.figures, dataset)
         print(f"\n=== {dataset}: {len(rows)} architectures "
               f"({rows[0]['n_seeds']} seed(s) each) ===")
